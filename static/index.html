@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hospital City | Node Dashboard</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 60px 20px;
+            box-sizing: border-box;
+        }
+        .header-container {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        h1 {
+            font-size: 42px;
+            font-weight: 600;
+            color: #202124;
+            margin: 10px 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .node-badge {
+            display: inline-block;
+            background-color: #f1f3f4;
+            color: #5f6368;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 500;
+            margin-bottom: 20px;
+        }
+        .metrics-row {
+            color: #1a73e8;
+            font-weight: 500;
+            font-size: 15px;
+            margin-bottom: 40px;
+        }
+        .status-text {
+            color: #9aa0a6;
+            font-size: 16px;
+        }
+        .logout-btn {
+            margin-top: 20px;
+            padding: 8px 24px;
+            background-color: #f1f3f4;
+            color: #5f6368;
+            border: none;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .logout-btn:hover {
+            background-color: #e8eaed;
+        }
+        #queue-container {
+            width: 100%;
+            max-width: 600px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* THE OUTPUT MODAL STYLES */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-card {
+            background: #ffffff;
+            width: 100%; max-width: 500px;
+            border-radius: 24px;
+            padding: 32px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            transform: translateY(20px);
+            opacity: 0;
+            transition: all 0.3s ease;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal-overlay.active .modal-card { transform: translateY(0); opacity: 1; }
+        
+        .modal-header { font-size: 20px; font-weight: 600; color: #202124; margin-bottom: 24px; }
+        .modal-subtext { font-size: 13px; color: #5f6368; font-family: monospace; margin-bottom: 20px; }
+        
+        .type-toggle {
+            display: flex; gap: 8px; margin-bottom: 20px;
+        }
+        .toggle-btn {
+            flex: 1; padding: 10px;
+            background: #f1f3f4; color: #5f6368;
+            border: 2px solid transparent; border-radius: 12px;
+            font-size: 14px; font-weight: 500; cursor: pointer;
+        }
+        .toggle-btn.active {
+            background: #e8f0fe; color: #1a73e8; border-color: #1a73e8;
+        }
+        
+        .modal-textarea {
+            width: 100%; height: 120px;
+            padding: 16px; box-sizing: border-box;
+            border: 1px solid #dadce0; border-radius: 12px;
+            font-family: inherit; font-size: 14px; color: #202124;
+            resize: none; margin-bottom: 24px;
+        }
+        .modal-textarea:focus { outline: none; border-color: #1a73e8; }
+        
+        .modal-actions { display: flex; gap: 12px; }
+        .modal-actions button {
+            flex: 1; padding: 12px; border-radius: 20px; font-weight: 500; cursor: pointer; border: none;
+        }
+        .btn-cancel { background: #f1f3f4; color: #5f6368; }
+        .btn-issue { background: #1a73e8; color: white; }
+    </style>
+</head>
+<body>
+    <div class="header-container">
+        <h1><span style="font-size: 40px; margin-right: 12px;">🏥</span> Hospital City</h1>
+        <div class="node-badge" id="node-id-display">Verified Node | ID: Authenticating...</div>
+        <div class="metrics-row" id="metrics-display">
+            Proof-of-Completions: 0 &nbsp;|&nbsp; Yield Vault: ZAR 0.00
+        </div>
+        <div class="status-text" id="status-indicator">Scanning network for incoming patient contracts...</div>
+        <button class="logout-btn" onclick="logoutNode()">Sever Connection (Logout)</button>
+    </div>
+
+    <div id="queue-container"></div>
+
+    <!-- THE OUTPUT MODAL (HIDDEN BY DEFAULT) -->
+    <div class="modal-overlay" id="output-modal">
+        <div class="modal-card">
+            <div class="modal-header">Approve Medical Output</div>
+            <div class="modal-subtext" id="modal-target-case">TARGET: NULL</div>
+            
+            <div class="type-toggle">
+                <button class="toggle-btn active" id="btn-script" onclick="setOutputType('script')">Digital Script</button>
+                <button class="toggle-btn" id="btn-referral" onclick="setOutputType('referral')">Physical Referral</button>
+            </div>
+            
+            <textarea class="modal-textarea" id="modal-payload" placeholder="Type prescription details or referral reasoning here..."></textarea>
+            
+            <div class="modal-actions">
+                <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+                <button class="btn-issue" onclick="executeIssue()">Sign & Issue</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const token = localStorage.getItem("hc_node_token");
+        if (!token) {
+            window.location.href = "/login";
+        }
+
+        function parseJwt(token) {
+            try { return JSON.parse(atob(token.split('.')[1])); } 
+            catch (e) { return null; }
+        }
+
+        const payload = parseJwt(token);
+        if (payload && payload.sub) {
+            document.getElementById("node-id-display").innerText = `Verified Node | ID: ${payload.sub}`;
+        } else {
+            logoutNode();
+        }
+
+        function logoutNode() {
+            localStorage.removeItem("hc_node_token");
+            window.location.href = "/login";
+        }
+
+        // Helper function to build the case card UI
+        function buildCardHTML(contract) {
+            const safeProposed = (contract.compiled_brief.Proposed_Management || "")
+                .replace(/\\/g, "\\\\")
+                .replace(/'/g, "\\'")
+                .replace(/"/g, "&quot;")
+                .replace(/\n/g, " ");
+
+            return `
+                <div style="font-size: 12px; color: #5f6368; margin-bottom: 12px; font-family: monospace;">CONTRACT: ${contract.case_id}</div>
+                <div style="font-size: 18px; font-weight: 600; color: #202124; margin-bottom: 16px;">Patient: ${contract.patient_contact}</div>
+                
+                <!-- RAW PATIENT HISTORY BOX -->
+                <div style="background-color: #f8f9fa; padding: 16px; border-radius: 12px; margin-bottom: 16px; border-left: 4px solid #dadce0;">
+                    <strong style="font-size: 11px; color: #5f6368; text-transform: uppercase; letter-spacing: 0.5px;">Patient's Exact Words (Raw History)</strong>
+                    <p style="margin-top: 6px; margin-bottom: 0; font-size: 14.5px; color: #202124; font-style: italic; line-height: 1.5;">"${contract.compiled_brief.Raw_Patient_Text}"</p>
+                </div>
+
+                <!-- AI COMPILATION -->
+                <strong style="font-size: 11px; color: #1a73e8; text-transform: uppercase; letter-spacing: 0.5px;">AI Clinical Summary</strong>
+                <div style="font-size: 14px; color: #3c4043; margin-top: 6px; margin-bottom: 16px; line-height: 1.5;">${contract.compiled_brief.Patient_Summary}</div>
+                
+                <strong style="font-size: 11px; color: #5f6368; text-transform: uppercase; letter-spacing: 0.5px;">Symptoms</strong>
+                <ul style="margin-top: 4px; margin-bottom: 16px; padding-left: 20px; font-size: 13.5px; color: #3c4043;">
+                    ${contract.compiled_brief.Extracted_Symptoms.map(s => `<li>${s}</li>`).join('')}
+                </ul>
+                <p style="font-size: 13.5px; color: #3c4043; margin-bottom: 20px;"><strong>Action:</strong> ${contract.compiled_brief.Proposed_Management}</p>
+                
+                <!-- 2-OPTION CLINICAL LAYOUT (FORCED AUDIT) -->
+                <div style="display: flex; gap: 10px; margin-top: 10px;">
+                    <button onclick="openModal('${contract.case_id}', '${safeProposed}')" style="flex: 3; padding: 12px; background-color: #1a73e8; color: white; border: none; border-radius: 20px; font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 0.2s;">Modify & Approve</button>
+                    
+                    <button onclick="openModal('${contract.case_id}', '')" style="flex: 1; padding: 12px; background-color: #f1f3f4; color: #5f6368; border: none; border-radius: 20px; font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 0.2s;">Manual</button>
+                </div>
+            `;
+        }
+
+        // 1. Initial Load: Fetch existing unapproved cases when the doctor logs in
+        async function fetchInitialQueue() {
+            try {
+                const response = await fetch("/api/queue", {
+                    headers: { "Authorization": `Bearer ${token}` }
+                });
+                
+                if (response.status === 401) return logoutNode();
+
+                const queue = await response.json();
+                const container = document.getElementById("queue-container");
+                const statusIndicator = document.getElementById("status-indicator");
+                
+                container.innerHTML = ""; 
+
+                if (queue.length > 0) {
+                    statusIndicator.style.display = "none";
+                    queue.forEach(contract => {
+                        const card = document.createElement("div");
+                        card.style.cssText = "border: 1px solid #dadce0; border-radius: 16px; padding: 24px; text-align: left; background: #fff;";
+                        card.innerHTML = buildCardHTML(contract);
+                        container.appendChild(card);
+                    });
+                } else {
+                    statusIndicator.style.display = "block";
+                }
+            } catch (err) {
+                console.error("Initial queue fetch error:", err);
+            }
+        }
+
+        // Updates the UI text dynamically
+        function updateMetricsDisplay(completions, balance) {
+            document.getElementById("metrics-display").innerHTML = 
+                `Proof-of-Completions: ${completions} &nbsp;|&nbsp; Yield Vault: ZAR ${balance}`;
+        }
+
+        // Fetch metrics on initial load
+        async function fetchMetrics() {
+            try {
+                const response = await fetch("/api/node/metrics", {
+                    headers: { "Authorization": `Bearer ${token}` }
+                });
+                if (response.status === 401 || response.status === 404) return logoutNode();
+                if (response.ok) {
+                    const data = await response.json();
+                    updateMetricsDisplay(data.proof_of_completions, data.yield_vault_balance);
+                }
+            } catch (err) { console.error("Metrics fetch failed", err); }
+        }
+
+        // MODAL STATE LOGIC
+        let activeCaseId = null;
+        let activeOutputType = 'script';
+
+        function openModal(caseId, proposedAction) {
+            activeCaseId = caseId;
+            document.getElementById('modal-target-case').innerText = `CONTRACT: ${caseId}`;
+            document.getElementById('modal-payload').value = proposedAction;
+
+            // Auto-select Physical Referral if the proposed action recommends a referral
+            if (proposedAction.toLowerCase().includes("refer")) {
+                setOutputType('referral');
+            } else {
+                setOutputType('script');
+            }
+
+            document.getElementById('output-modal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('output-modal').classList.remove('active');
+            activeCaseId = null;
+        }
+
+        function setOutputType(type) {
+            activeOutputType = type;
+            if (type === 'script') {
+                document.getElementById('btn-script').classList.add('active');
+                document.getElementById('btn-referral').classList.remove('active');
+            } else {
+                document.getElementById('btn-script').classList.remove('active');
+                document.getElementById('btn-referral').classList.add('active');
+            }
+        }
+
+        // Settlement trigger (sends the doctor's payload & receives cryptographic link + dispatch status)
+        async function approveCase(caseId, outputType, outputText) {
+            try {
+                const response = await fetch(`/api/approve/${caseId}`, {
+                    method: "POST",
+                    headers: { 
+                        "Authorization": `Bearer ${token}`,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        output_type: outputType,
+                        output_text: outputText
+                    })
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    
+                    // 1. Instantly update the metrics row at the top of the screen
+                    updateMetricsDisplay(data.new_metrics.proof_of_completions, data.new_metrics.yield_vault_balance);
+                    
+                    // 2. Clear the settled card from the queue
+                    fetchInitialQueue();
+
+                    // 3. Return the full settlement + dispatch payload
+                    return data;
+                }
+            } catch (error) {
+                console.error("Approval failed:", error);
+                return null;
+            }
+        }
+
+        // ---------------------------------------------------------
+        // EXECUTE ISSUE (THE PATIENT LOOP & SETTLEMENT TRIGGER)
+        // ---------------------------------------------------------
+        async function executeIssue() {
+            if (!activeCaseId) return;
+            
+            const payloadText = document.getElementById('modal-payload').value;
+            if (!payloadText.trim()) {
+                alert("Please provide the script or referral details before issuing.");
+                return;
+            }
+
+            // 1. Trigger the Settlement Physics, link generation & automated dispatch
+            const result = await approveCase(activeCaseId, activeOutputType, payloadText);
+            
+            if (result && result.secure_link) {
+                console.log("Secure Patient Link:", result.secure_link);
+                const dispatch = result.dispatch || {};
+
+                if (dispatch.status === "sent_whatsapp" || dispatch.status === "sent_email") {
+                    alert(
+                        `SUCCESS: ${activeOutputType.toUpperCase()} ISSUED & Yield Vault credited.\n\n` +
+                        `📡 ${dispatch.detail}`
+                    );
+                } else {
+                    prompt(
+                        `SUCCESS: ${activeOutputType.toUpperCase()} ISSUED & Yield Vault credited.\n` +
+                        `(${dispatch.detail || "Manual dispatch required"})\n\nPress Ctrl+C to copy the secure patient link:`,
+                        result.secure_link
+                    );
+                }
+            } else {
+                alert("System Error: Failed to generate cryptographic link.");
+            }
+            
+            // 2. Clean up the UI
+            closeModal();
+        }
+
+        // 2. LIVE WEBSOCKET TUNNEL: Listen for new incoming cases instantly
+        const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${wsProtocol}//${window.location.host}/ws?token=${token}`;
+        const socket = new WebSocket(wsUrl);
+
+        socket.onmessage = function(event) {
+            const contract = JSON.parse(event.data);
+            const container = document.getElementById("queue-container");
+            const statusIndicator = document.getElementById("status-indicator");
+            
+            // Hide the "Scanning network..." text
+            statusIndicator.style.display = "none";
+            
+            // Construct the new card and inject it at the TOP of the queue instantly
+            const card = document.createElement("div");
+            card.style.cssText = "border: 1px solid #dadce0; border-radius: 16px; padding: 24px; text-align: left; background: #fff;";
+            card.innerHTML = buildCardHTML(contract);
+            
+            container.insertBefore(card, container.firstChild);
+        };
+
+        socket.onclose = function(event) {
+            console.warn("Secure WebSocket connection severed. Please refresh the page to reconnect.");
+        };
+
+        // Trigger the initial load on startup
+        fetchInitialQueue();
+        fetchMetrics();
+    </script>
+</body>
+</html>

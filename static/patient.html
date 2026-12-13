@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hospital City | Patient Portal</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #ffffff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .container {
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+            box-sizing: border-box;
+            padding: 20px;
+        }
+        .logo-container { margin-bottom: 10px; }
+        h1 {
+            font-size: 42px;
+            font-weight: 600;
+            color: #202124;
+            margin: 10px 0 5px 0;
+            display: inline-block;
+            vertical-align: middle;
+        }
+        .subtitle {
+            color: #5f6368;
+            font-size: 16px;
+            margin-bottom: 40px;
+        }
+        
+        /* Unified Input & Textarea Styling for Absolute Symmetry */
+        input[type="text"], textarea {
+            width: 100%;
+            padding: 16px 24px;
+            margin-bottom: 20px;
+            border: 1px solid #dadce0;
+            border-radius: 30px;
+            box-sizing: border-box;
+            font-size: 16px;
+            font-family: inherit;
+            background-color: #ffffff;
+            transition: border-color 0.2s;
+            outline: none;
+            line-height: normal; 
+        }
+        input:focus, textarea:focus { border-color: #1a73e8; }
+        
+        /* Auto-expanding textarea specific physics */
+        textarea {
+            resize: none;
+            overflow: hidden;
+            min-height: 53px; 
+            padding-top: 16px; 
+        }
+
+        button.primary-btn {
+            padding: 14px 32px;
+            background-color: #1a73e8;
+            color: white;
+            border: none;
+            border-radius: 30px;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            margin-top: 10px;
+            display: inline-block;
+        }
+        button.primary-btn:hover { background-color: #1557b0; }
+        
+        /* EXPANDABLE LEGAL UI */
+        .consent-group {
+            margin-bottom: 30px;
+            transition: opacity 0.3s ease;
+            text-align: left;
+            padding: 0 10px;
+        }
+        .legal-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 0;
+            margin-bottom: 4px;
+        }
+        .checkbox-wrapper {
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            flex-grow: 1;
+            font-size: 14px;
+            color: #3c4043;
+        }
+        .checkbox-wrapper input {
+            margin-right: 12px;
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: #1a73e8;
+        }
+        .expand-btn {
+            background: none;
+            border: none;
+            font-size: 22px;
+            color: #9aa0a6;
+            cursor: pointer;
+            padding: 0 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.2s;
+            outline: none;
+        }
+        .legal-content {
+            display: none;
+            padding: 16px;
+            font-size: 13px;
+            color: #5f6368;
+            line-height: 1.6;
+            background-color: #f8f9fa;
+            border-radius: 16px;
+            margin-bottom: 12px;
+            border: 1px solid #f1f3f4;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="logo-container">
+            <span style="font-size: 40px; vertical-align: middle; margin-right: 10px;">🏥</span>
+            <h1>Hospital City</h1>
+        </div>
+        <p class="subtitle">Secure Clinical Intake</p>
+        
+        <form id="consult-form">
+            <input type="text" id="patient-contact" placeholder="Mobile Number or Email" required>
+            <input type="text" id="target-node" placeholder="Target Practitioner ID (Optional)">
+            <textarea id="patient-symptoms" placeholder="Please describe how you are feeling exactly as if you were speaking directly to a doctor in their consultation room..." required></textarea>
+            
+            <div id="patient-consent-group" class="consent-group">
+                <div class="legal-row">
+                    <label class="checkbox-wrapper">
+                        <input type="checkbox" id="patient-terms" required>
+                        I agree to the Terms and Conditions.
+                    </label>
+                    <button type="button" class="expand-btn" onclick="toggleLegal('terms-text', this)">⌄</button>
+                </div>
+                <div id="terms-text" class="legal-content">
+                    Hospital City is an administrative software platform and does not provide medical advice, diagnosis, or treatment. You acknowledge that all clinical services are provided solely by independent, licensed healthcare practitioners. Hospital City disclaims all liability for medical outcomes, care quality, or service delays. By proceeding, you agree that any disputes against the platform are subject to binding arbitration, and you hold Hospital City harmless from any claims arising from your clinical care.
+                </div>
+
+                <div class="legal-row">
+                    <label class="checkbox-wrapper">
+                        <input type="checkbox" id="patient-privacy" required>
+                        I agree to the Privacy Notice.
+                    </label>
+                    <button type="button" class="expand-btn" onclick="toggleLegal('privacy-text', this)">⌄</button>
+                </div>
+                <div id="privacy-text" class="legal-content">
+                    Your personal and health data is secured using end-to-end AES-256 encryption in compliance with POPIA and GDPR standards. We process your data exclusively to compile your triage summary and facilitate a secure connection with a practitioner. We do not sell your information. By continuing, you explicitly consent to the encrypted transmission of your submitted symptoms to the independent practitioner reviewing your case.
+                </div>
+            </div>
+
+            <button type="submit" id="submit-btn" class="primary-btn">Submit to Practitioner</button>
+        </form>
+        <p id="status-message" style="margin-top: 24px; font-weight: 500; font-size: 14px;"></p>
+    </div>
+
+    <script>
+        const textarea = document.getElementById("patient-symptoms");
+        textarea.addEventListener("input", function() {
+            this.style.height = "auto";
+            this.style.height = (this.scrollHeight) + "px";
+        });
+
+        function toggleLegal(id, btn) {
+            const content = document.getElementById(id);
+            if (content.style.display === "block") {
+                content.style.display = "none";
+                btn.style.transform = "rotate(0deg)";
+            } else {
+                content.style.display = "block";
+                btn.style.transform = "rotate(180deg)";
+            }
+        }
+
+        const contactInput = document.getElementById("patient-contact");
+        const consentGroup = document.getElementById("patient-consent-group");
+        const termsCheck = document.getElementById("patient-terms");
+        const privacyCheck = document.getElementById("patient-privacy");
+        let debounceTimer;
+
+        contactInput.addEventListener("input", (e) => {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(async () => {
+                const contact = e.target.value.trim();
+                if (contact.length >= 10 || (contact.includes("@") && contact.includes("."))) {
+                    try {
+                        const response = await fetch(`/api/consent-status/${encodeURIComponent(contact)}`);
+                        const data = await response.json();
+                        
+                        if (data.consented) {
+                            consentGroup.style.opacity = "0";
+                            setTimeout(() => { consentGroup.style.display = "none"; }, 300);
+                            termsCheck.removeAttribute("required");
+                            privacyCheck.removeAttribute("required");
+                        } else {
+                            consentGroup.style.display = "block";
+                            setTimeout(() => { consentGroup.style.opacity = "1"; }, 10);
+                            termsCheck.setAttribute("required", "true");
+                            privacyCheck.setAttribute("required", "true");
+                        }
+                    } catch (error) {
+                        console.error("Consent verification failed.");
+                    }
+                }
+            }, 500); 
+        });
+
+        document.getElementById("consult-form").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById("submit-btn");
+            const statusText = document.getElementById("status-message");
+            btn.innerText = "Compiling...";
+            btn.disabled = true;
+
+            const payload = {
+                contact: contactInput.value,
+                symptoms: textarea.value,
+                target_node: document.getElementById("target-node").value
+            };
+
+            try {
+                const response = await fetch("/api/web-consult", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                
+                if (response.ok) {
+                    statusText.innerText = "Consult successfully compiled and routed.";
+                    statusText.style.color = "#1a73e8"; 
+                    document.getElementById("consult-form").reset();
+                    textarea.style.height = "auto"; 
+                    consentGroup.style.display = "block";
+                    consentGroup.style.opacity = "1";
+                    termsCheck.setAttribute("required", "true");
+                    privacyCheck.setAttribute("required", "true");
+                } else {
+                    // If the backend returns a complex validation array, format it cleanly
+                    const errorMsg = typeof data.detail === 'object' ? JSON.stringify(data.detail) : data.detail;
+                    statusText.innerText = errorMsg || "Error routing consult.";
+                    statusText.style.color = "#d93025"; 
+                }
+            } catch (err) {
+                statusText.innerText = "System error. Please try again.";
+                statusText.style.color = "#d93025";
+            } finally {
+                btn.innerText = "Submit to Practitioner";
+                btn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>

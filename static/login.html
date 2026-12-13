@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hospital City | Login</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #ffffff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .container {
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+            box-sizing: border-box;
+            padding: 20px;
+        }
+        .logo-container { margin-bottom: 30px; }
+        h1 {
+            font-size: 32px;
+            font-weight: 600;
+            color: #202124;
+            margin: 0;
+            display: inline-block;
+            vertical-align: middle;
+        }
+        input[type="text"], input[type="password"] {
+            width: 100%;
+            padding: 16px 24px;
+            margin-bottom: 20px;
+            border: 1px solid #dadce0;
+            border-radius: 30px;
+            box-sizing: border-box;
+            font-size: 16px;
+            font-family: inherit;
+            background-color: #ffffff;
+            transition: border-color 0.2s;
+            outline: none;
+        }
+        input:focus { border-color: #1a73e8; }
+        button.primary-btn {
+            width: 100%;
+            padding: 14px 32px;
+            background-color: #1a73e8;
+            color: white;
+            border: none;
+            border-radius: 30px;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            margin-top: 10px;
+        }
+        button.primary-btn:hover { background-color: #1557b0; }
+        .footer-link {
+            margin-top: 24px;
+            font-size: 14px;
+            color: #5f6368;
+        }
+        .footer-link a {
+            color: #1a73e8;
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="logo-container">
+            <span style="font-size: 32px; vertical-align: middle; margin-right: 8px;">🏥</span>
+            <h1>Daily Access</h1>
+        </div>
+        
+        <form id="login-form">
+            <input type="text" id="contact" placeholder="Email or Phone Number" required>
+            <input type="password" id="pin" placeholder="Password or 4-Digit PIN" required>
+            
+            <div style="text-align: right; margin-bottom: 20px;">
+                <a href="#" onclick="recoverNode(event)" style="font-size: 13px; color: #1a73e8; text-decoration: none;">Forgot PIN / Recover Node?</a>
+            </div>
+
+            <button type="submit" id="submit-btn" class="primary-btn">Enter Node</button>
+        </form>
+        <p id="status-message" style="margin-top: 20px; font-weight: 500; font-size: 14px;"></p>
+        
+        <div class="footer-link">
+            New practitioner? <a href="/hub">Register your Council ID here.</a>
+        </div>
+    </div>
+
+    <script>
+        async function recoverNode(e) {
+            e.preventDefault();
+            const statusText = document.getElementById("status-message");
+            statusText.style.color = "#1a73e8";
+            statusText.innerText = "Initiating node recovery...";
+            
+            try {
+                const response = await fetch("/api/auth/recover", { method: "POST" });
+                const data = await response.json();
+                
+                if (response.ok) {
+                    statusText.style.color = "#137333";
+                    statusText.innerText = "Vault reset successful. Redirecting to registration...";
+                    setTimeout(() => { window.location.href = "/hub"; }, 2000);
+                } else {
+                    statusText.style.color = "#d93025";
+                    statusText.innerText = data.detail || "Recovery failed.";
+                }
+            } catch (err) {
+                statusText.style.color = "#d93025";
+                statusText.innerText = "System error during recovery.";
+            }
+        }
+
+        document.getElementById("login-form").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById("submit-btn");
+            const statusText = document.getElementById("status-message");
+            btn.innerText = "Authenticating...";
+            btn.disabled = true;
+
+            const payload = {
+                contact: document.getElementById("contact").value,
+                credential: document.getElementById("pin").value
+            };
+
+            try {
+                const response = await fetch("/api/auth/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                
+                if (response.ok) {
+                    localStorage.setItem("hc_node_token", data.access_token);
+                    window.location.href = "/";
+                } else {
+                    statusText.innerText = data.detail || "Authentication failed.";
+                    statusText.style.color = "#d93025";
+                }
+            } catch (err) {
+                statusText.innerText = "System error. Please try again.";
+                statusText.style.color = "#d93025";
+            } finally {
+                btn.innerText = "Enter Node";
+                btn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>

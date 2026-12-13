@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hospital City | Official Medical Output</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f8f9fa;
+            display: flex;
+            justify-content: center;
+            padding: 60px 20px;
+            margin: 0;
+        }
+        .doc-container {
+            background: #ffffff;
+            width: 100%;
+            max-width: 620px;
+            border-radius: 16px;
+            padding: 40px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            border-top: 8px solid #1a73e8;
+        }
+        .secure-badge {
+            display: inline-block;
+            background: #e8f0fe;
+            color: #1a73e8;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+            margin-bottom: 24px;
+        }
+        .header {
+            color: #202124;
+            font-size: 26px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        .meta-row {
+            color: #5f6368;
+            font-size: 13px;
+            font-family: monospace;
+            margin-bottom: 28px;
+            line-height: 1.6;
+        }
+        .content-box {
+            background: #f8f9fa;
+            border: 1px solid #dadce0;
+            border-radius: 12px;
+            padding: 24px;
+            color: #202124;
+            line-height: 1.7;
+            font-size: 15px;
+            white-space: pre-wrap;
+            margin-bottom: 28px;
+        }
+        .action-btn {
+            padding: 12px 28px;
+            background-color: #1a73e8;
+            color: white;
+            border: none;
+            border-radius: 30px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .action-btn:hover { background-color: #1557b0; }
+        .footer-note {
+            margin-top: 32px;
+            padding-top: 20px;
+            border-top: 1px solid #f1f3f4;
+            font-size: 12px;
+            color: #9aa0a6;
+            line-height: 1.5;
+        }
+        @media print {
+            body { background: #ffffff; padding: 0; }
+            .doc-container { box-shadow: none; border-top: 4px solid #1a73e8; }
+            .action-btn { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="doc-container">
+        <div class="secure-badge" id="status-badge">🔒 Verifying Cryptographic Signature...</div>
+        <div class="header">🏥 Hospital City</div>
+        <div class="meta-row" id="meta-display">Decrypting secure contract...</div>
+        
+        <div class="content-box" id="doc-content">Loading official medical output...</div>
+
+        <button class="action-btn" id="print-btn" style="display: none;" onclick="window.print()">Print / Save as PDF</button>
+
+        <div class="footer-note">
+            This document was cryptographically signed and issued by an independent, verified healthcare practitioner via the Hospital City network. Valid for 7 days from issuance.
+        </div>
+    </div>
+
+    <script>
+        async function loadDocument() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const token = urlParams.get('token');
+            const badge = document.getElementById('status-badge');
+            const meta = document.getElementById('meta-display');
+            const content = document.getElementById('doc-content');
+            const printBtn = document.getElementById('print-btn');
+
+            if (!token) {
+                badge.innerText = "⚠️ Invalid Access";
+                badge.style.background = "#fce8e6";
+                badge.style.color = "#d93025";
+                meta.innerText = "Missing security token.";
+                content.innerText = "No cryptographic token was provided in this link.";
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/document?token=${encodeURIComponent(token)}`);
+                const data = await response.json();
+
+                if (response.ok) {
+                    badge.innerText = "🔒 Cryptographically Verified | Official Medical Output";
+                    meta.innerHTML = `CONTRACT ID: ${data.case_id}<br>SIGNING PRACTITIONER: ${data.practitioner_node}<br>ISSUED: ${data.issued_at}`;
+                    content.innerText = data.document_text;
+                    printBtn.style.display = "inline-block";
+                } else {
+                    badge.innerText = "⚠️ Verification Failed";
+                    badge.style.background = "#fce8e6";
+                    badge.style.color = "#d93025";
+                    meta.innerText = "STATUS: REJECTED";
+                    content.innerText = data.detail || "Unable to verify this document link.";
+                }
+            } catch (err) {
+                badge.innerText = "⚠️ System Error";
+                content.innerText = "Could not connect to the verification vault.";
+            }
+        }
+
+        loadDocument();
+    </script>
+</body>
+</html>
